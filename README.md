@@ -57,6 +57,7 @@ docker run -d \
   -e DEVICE=cuda \
   -e MODEL_DIR=/models \
   -e HF_HOME=/tmp/hf \
+  -e HF_HUB_OFFLINE=1 \
   -v "$(pwd)/models:/models:ro" \
   kokoro-docker-zh:gpu
 
