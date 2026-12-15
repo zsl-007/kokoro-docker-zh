@@ -1,4 +1,3 @@
-import os
 import threading
 from pathlib import Path
 import numpy as np
@@ -26,8 +25,8 @@ class KokoroEngine:
 
     def load(self):
         self.model_dir.mkdir(parents=True, exist_ok=True)
-        os.environ.setdefault("HF_HOME", str(self.model_dir / "hf"))
-        self.model = KModel(repo_id=self.model_repo, device=self.device)
+        # KModel currently has no device constructor argument; move the module explicitly.
+        self.model = KModel(repo_id=self.model_repo).to(self.device).eval()
         self.en_pipeline = KPipeline(lang_code="a", repo_id=self.model_repo, model=False)
         def en_callable(text: str):
             return next(self.en_pipeline(text)).phonemes
