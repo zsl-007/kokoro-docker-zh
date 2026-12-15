@@ -4,6 +4,8 @@ WORKDIR /srv
 RUN apt-get update && apt-get install -y --no-install-recommends libsndfile1 libgomp1 ca-certificates && rm -rf /var/lib/apt/lists/*
 COPY requirements.txt .
 RUN pip install --upgrade pip && pip install torch --index-url https://download.pytorch.org/whl/cpu && pip install -r requirements.txt
+# Preinstall the spaCy pipeline required by Misaki English G2P; avoid runtime downloads.
+RUN python -m spacy download en_core_web_sm
 COPY app ./app
 COPY web ./web
 COPY scripts ./scripts
