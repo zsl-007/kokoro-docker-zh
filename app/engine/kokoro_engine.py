@@ -22,11 +22,25 @@ class KokoroEngine:
         self.device = resolve_device(device)
         self.lock = threading.Lock()
         self.model = self.zh_pipeline = self.en_pipeline = None
+        self.local_model = False
 
     def load(self):
         self.model_dir.mkdir(parents=True, exist_ok=True)
-        # KModel currently has no device constructor argument; move the module explicitly.
-        self.model = KModel(repo_id=self.model_repo).to(self.device).eval()
+        config_path = self.model_dir / "config.json"
+        checkpoint_path = self.model_dir / "kokoro-v1_1-zh.pth"
+        local_files = config_path.is_file() and checkpoint_path.is_file()
+
+        if local_files:
+            # Use manually supplied model files; this path does not contact Hugging Face.
+            self.model = KModel(
+                repo_id=self.model_repo,
+                config=str(config_path),
+                model=str(checkpoint_path),
+            ).to(self.device).eval()
+            self.local_model = True
+        else:
+            self.model = KModel(repo_id=self.model_repo).to(self.device).eval()
+
         self.en_pipeline = KPipeline(lang_code="a", repo_id=self.model_repo, model=False)
         def en_callable(text: str):
             return next(self.en_pipeline(text)).phonemes
@@ -40,9 +54,11 @@ class KokoroEngine:
             raise RuntimeError("Model is not loaded")
         if not 0.5 <= speed <= 2.0:
             raise ValueError("speed must be between 0.5 and 2.0")
+        voice_file = self.model_dir / "voices" / f"{voice}.pt"
+        voice_arg = str(voice_file) if self.local_model and voice_file.is_file() else voice
         with self.lock, torch.inference_mode():
             outputs = []
-            for result in self.zh_pipeline(text, voice=voice, speed=speed):
+            for result in self.zh_pipeline(text, voice=voice_arg, speed=speed):
                 audio = result.audio
                 if audio is not None:
                     if isinstance(audio, torch.Tensor):
@@ -56,4 +72,5 @@ class KokoroEngine:
             "cuda_available": torch.cuda.is_available(),
             "cuda_device": torch.cuda.get_device_name(0) if self.device == "cuda" else None,
             "sample_rate": SAMPLE_RATE,
+            "model_source": "local" if self.local_model else "huggingface",
         }

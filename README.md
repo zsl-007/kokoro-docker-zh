@@ -6,7 +6,7 @@
 
 ## Docker 部署（推荐：docker build / docker run）
 
-以下命令不依赖 Docker Compose。首次启动会从 Hugging Face 下载模型；模型缓存保存在 Docker named volume `kokoro-models` 中，删除容器或升级镜像不会删除缓存。
+以下命令不依赖 Docker Compose。如果已将官方模型文件放在项目根目录的 `models/`（包含 `config.json`、`kokoro-v1_1-zh.pth` 和 `voices/*.pt`），容器会优先从该目录加载，不需要联网下载模型；上述命令通过 bind mount 将本地目录只读挂载到容器 `/models`。若没有本地模型文件，则回退到 Hugging Face Hub 下载。
 
 ### CPU
 
@@ -28,7 +28,8 @@ docker run -d \
   --env-file .env \
   -e DEVICE=cpu \
   -e MODEL_DIR=/models \
-  -v kokoro-models:/models \
+  -e HF_HOME=/tmp/hf \
+  -v "$(pwd)/models:/models:ro" \
   kokoro-docker-zh:cpu
 
 # 查看首次启动日志（模型下载完成后服务才会就绪）
@@ -55,7 +56,8 @@ docker run -d \
   --env-file .env \
   -e DEVICE=cuda \
   -e MODEL_DIR=/models \
-  -v kokoro-models:/models \
+  -e HF_HOME=/tmp/hf \
+  -v "$(pwd)/models:/models:ro" \
   kokoro-docker-zh:gpu
 
 docker logs -f kokoro-zh
