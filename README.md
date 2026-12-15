@@ -4,19 +4,108 @@
 
 > V1.0 的实时模式是增量接收文本、按标点切句、逐段推理并分块回传 PCM；Kokoro 本身不是逐字符或逐采样点的 token-level 流式模型。
 
-## 启动
+## Docker 部署（推荐：docker build / docker run）
 
-CPU:
+以下命令不依赖 Docker Compose。首次启动会从 Hugging Face 下载模型；模型缓存保存在 Docker named volume `kokoro-models` 中，删除容器或升级镜像不会删除缓存。
+
+### CPU
+
+在项目根目录执行：
+
+```bash
+# 可选：创建环境配置文件。HF_ENDPOINT 不需要设置，默认使用官方 Hugging Face 地址。
+cp .env.example .env
+
+# 构建 CPU 镜像
+docker build -f docker/Dockerfile.cpu -t kokoro-docker-zh:cpu .
+
+# 启动容器
+docker volume create kokoro-models
+docker run -d \
+  --name kokoro-zh \
+  --restart unless-stopped \
+  -p 8880:8880 \
+  --env-file .env \
+  -e DEVICE=cpu \
+  -e MODEL_DIR=/models \
+  -v kokoro-models:/models \
+  kokoro-docker-zh:cpu
+
+# 查看首次启动日志（模型下载完成后服务才会就绪）
+docker logs -f kokoro-zh
+```
+
+如果不需要自定义环境变量，可以不创建 `.env`，并从 `docker run` 命令中删除 `--env-file .env`。
+
+### NVIDIA GPU
+
+需要宿主机已安装兼容的 NVIDIA Driver 和 NVIDIA Container Toolkit，并确认 `docker run --rm --gpus all nvidia/cuda:12.4.1-base-ubuntu22.04 nvidia-smi` 可以正常执行。
+
+```bash
+cp .env.example .env
+
+docker build -f docker/Dockerfile.gpu -t kokoro-docker-zh:gpu .
+
+docker volume create kokoro-models
+docker run -d \
+  --name kokoro-zh \
+  --restart unless-stopped \
+  --gpus all \
+  -p 8880:8880 \
+  --env-file .env \
+  -e DEVICE=cuda \
+  -e MODEL_DIR=/models \
+  -v kokoro-models:/models \
+  kokoro-docker-zh:gpu
+
+docker logs -f kokoro-zh
+```
+
+CPU 和 GPU 容器使用相同的容器名及端口；切换版本前先停止并删除旧容器：
+
+```bash
+docker rm -f kokoro-zh
+```
+
+### 验证服务
+
+```bash
+curl http://localhost:8880/health
+curl http://localhost:8880/v1/voices
+```
+
+浏览器打开 http://localhost:8880 使用 Demo。
+
+### 常用容器管理命令
+
+```bash
+docker ps
+docker logs -f kokoro-zh
+docker restart kokoro-zh
+docker stop kokoro-zh
+docker start kokoro-zh
+docker rm -f kokoro-zh
+```
+
+### Hugging Face 网络配置
+
+默认直接使用官方 endpoint，不要在 `.env` 中写空的 `HF_ENDPOINT=`。如需镜像站，必须设置完整 URL，例如：
+
+```dotenv
+HF_ENDPOINT=https://your-huggingface-mirror.example
+```
+
+如果之前已按旧版示例创建了包含 `HF_ENDPOINT=` 的 `.env`，本版本应用会自动忽略空值；也可以手动删除该行。若 endpoint 不为空但缺少 `http://` 或 `https://`，应用会在启动时给出明确配置错误。
+
+## Docker Compose（可选）
+
+如果你习惯 Compose，也可以继续使用：
+
 ```bash
 docker compose -f docker-compose.cpu.yml up --build
-```
-
-NVIDIA GPU（需 NVIDIA Driver 与 Container Toolkit）:
-```bash
+# 或
 docker compose -f docker-compose.gpu.yml up --build
 ```
-
-打开 http://localhost:8880。首次启动从 Hugging Face 下载模型，缓存持久化在 `kokoro-models` volume。可复制 `.env.example` 为 `.env`，设置 `HF_ENDPOINT` 等选项。
 
 ## API
 
@@ -43,7 +132,7 @@ WebSocket 客户端 JSON 消息：`start`、`text`、`flush`、`finish`、`cance
 | COMMA_SPLIT_LENGTH | 48 | 逗号类标点切分阈值 |
 | SILENCE_FLUSH_SECONDS | 0.8 | 输入停顿自动 flush 秒数 |
 | AUDIO_FRAME_BYTES | 8192 | PCM frame 字节数 |
-| HF_ENDPOINT | 空 | 可选 HF 镜像 endpoint |
+| HF_ENDPOINT | 未设置 | 可选 HF 镜像 endpoint，必须是完整 URL |
 
 ## 本地开发和测试
 
