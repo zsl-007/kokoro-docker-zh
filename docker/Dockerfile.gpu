@@ -4,8 +4,8 @@ WORKDIR /srv
 RUN apt-get update && apt-get install -y --no-install-recommends libsndfile1 libgomp1 ca-certificates && rm -rf /var/lib/apt/lists/*
 COPY requirements.txt .
 RUN pip install --upgrade pip && pip install -r requirements.txt
-# Preinstall the spaCy pipeline required by Misaki English G2P; avoid runtime downloads.
-RUN python -m spacy download en_core_web_sm
+# Install the pinned spaCy English pipeline directly; bypass spaCy's online compatibility lookup.
+RUN pip install --no-deps https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl && python -c "import spacy; spacy.load('en_core_web_sm'); print('en_core_web_sm ready')"
 COPY app ./app
 COPY web ./web
 COPY scripts ./scripts
