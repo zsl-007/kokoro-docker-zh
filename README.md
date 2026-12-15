@@ -6,7 +6,7 @@
 
 ## Docker 部署（推荐：docker build / docker run）
 
-以下命令不依赖 Docker Compose。如果已将官方模型文件放在项目根目录的 `models/`（包含 `config.json`、`kokoro-v1_1-zh.pth` 和 `voices/*.pt`），容器会优先从该目录加载。镜像构建时会预装 Misaki 英文 G2P 所需的 spaCy `en_core_web_sm`，因此运行时可离线启动；构建镜像时仍需能访问 Python 包和 spaCy 模型下载源。上述命令通过 bind mount 将本地目录只读挂载到容器 `/models`。若没有本地模型文件，则回退到 Hugging Face Hub 下载。
+以下命令不依赖 Docker Compose。如果已将官方模型文件放在项目根目录的 `models/`（包含 `config.json`、`kokoro-v1_1-zh.pth` 和 `voices/*.pt`），容器会优先从该目录加载。镜像构建时会预装 Misaki 英文 G2P 所需的 spaCy `en_core_web_sm`，因此运行时可离线启动；构建镜像时仍需能访问 Python 包源、PyTorch CPU wheel 源（CPU 版）以及 GitHub Releases（用于安装固定版本的 spaCy 英文模型）。上述命令通过 bind mount 将本地目录只读挂载到容器 `/models`。若没有本地模型文件，则回退到 Hugging Face Hub 下载。
 
 ### CPU
 
