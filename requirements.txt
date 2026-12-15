@@ -6,4 +6,4 @@ numpy>=1.26
 soundfile>=0.12
 prometheus-client>=0.20
 kokoro>=0.8.1,<1
-misaki[zh]>=0.8.1,<1
+misaki[en,zh]>=0.8.1,<1
