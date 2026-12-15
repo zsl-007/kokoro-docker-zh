@@ -1,0 +1,26 @@
+services:
+  kokoro-zh:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.gpu
+    image: kokoro-docker-zh:gpu
+    ports:
+      - "8880:8880"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DEVICE: cuda
+      MODEL_DIR: /models
+    volumes:
+      - kokoro-models:/models
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: unless-stopped
+volumes:
+  kokoro-models:

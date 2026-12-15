@@ -1,0 +1,19 @@
+services:
+  kokoro-zh:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.cpu
+    image: kokoro-docker-zh:cpu
+    ports:
+      - "8880:8880"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DEVICE: cpu
+      MODEL_DIR: /models
+    volumes:
+      - kokoro-models:/models
+    restart: unless-stopped
+volumes:
+  kokoro-models:
