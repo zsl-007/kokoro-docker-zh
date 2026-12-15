@@ -4,11 +4,13 @@ WORKDIR /srv
 RUN apt-get update && apt-get install -y --no-install-recommends libsndfile1 libgomp1 ca-certificates && rm -rf /var/lib/apt/lists/*
 COPY requirements.txt .
 RUN pip install --upgrade pip && pip install -r requirements.txt
+# Preinstall the spaCy pipeline required by Misaki English G2P; avoid runtime downloads.
+RUN python -m spacy download en_core_web_sm
 COPY app ./app
 COPY web ./web
 COPY scripts ./scripts
 RUN mkdir -p /models
-ENV DEVICE=cuda HOST=0.0.0.0 PORT=8880
+ENV DEVICE=cuda HOST=0.0.0.0 PORT=8888
 EXPOSE 8880
 HEALTHCHECK --interval=30s --timeout=10s --start-period=300s --retries=5 CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8880/health',timeout=5)"
 CMD ["uvicorn","app.main:app","--host","0.0.0.0","--port","8880"]
