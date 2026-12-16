@@ -8,7 +8,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_
 from starlette.concurrency import run_in_threadpool
 from app.api.schemas import SpeechRequest
 from app.config import get_settings
-from app.engine.kokoro_engine import KokoroEngine, SAMPLE_RATE, SUPPORTED_VOICES
+from app.engine.kokoro_engine import KokoroEngine, SAMPLE_RATE
 from app.utils.audio import to_wav_bytes
 from app.ws.handler import websocket_session
 
@@ -27,7 +27,7 @@ async def lifespan(app: FastAPI):
     logger.info("Model ready: %s", engine.info())
     yield
 
-app = FastAPI(title="Kokoro Chinese Realtime TTS", version="1.0.0", lifespan=lifespan)
+app = FastAPI(title="Kokoro Chinese Realtime TTS", version="1.0.1", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory="web"), name="static")
 
 @app.get("/")
@@ -44,8 +44,9 @@ async def models():
     return {"data":[{"id":"kokoro-zh","object":"model","repo_id":get_settings().model_repo}]}
 
 @app.get("/v1/voices")
-async def voices():
-    return {"data":SUPPORTED_VOICES,"default":get_settings().default_voice}
+async def voices(request: Request):
+    engine = request.app.state.engine
+    return {"data":engine.list_voices(),"default":get_settings().default_voice}
 
 @app.post("/v1/audio/speech")
 async def speech(body: SpeechRequest, request: Request):
