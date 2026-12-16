@@ -47,7 +47,6 @@ cp .env.example .env
 
 docker build -f docker/Dockerfile.gpu -t kokoro-docker-zh:gpu .
 
-docker volume create kokoro-models
 docker run -d \
   --name kokoro-zh \
   --restart unless-stopped \
@@ -77,7 +76,7 @@ curl http://localhost:8880/health
 curl http://localhost:8880/v1/voices
 ```
 
-浏览器打开 http://localhost:8880 使用 Demo。
+浏览器打开 http://localhost:8880 使用 Demo。网页会自动读取服务器 `MODEL_DIR/voices/` 下全部 `.pt` 文件并填充音色选择器，无需在代码中手动登记；新增或删除音色文件后刷新页面即可。
 
 ### 常用容器管理命令
 
@@ -115,7 +114,7 @@ docker compose -f docker-compose.gpu.yml up --build
 - `GET /` Demo
 - `GET /health` 健康检查
 - `GET /v1/models` 模型信息
-- `GET /v1/voices` 音色列表
+- `GET /v1/voices` 自动扫描本地音色目录并返回音色列表
 - `POST /v1/audio/speech` 输入 JSON：`{"input":"你好，Hello world！","voice":"zf_001","speed":1.0}`，返回 WAV
 - `GET /metrics` Prometheus 指标
 - `WS /ws` 实时语音会话
