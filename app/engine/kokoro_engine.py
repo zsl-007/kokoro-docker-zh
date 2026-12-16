@@ -6,14 +6,34 @@ from kokoro import KModel, KPipeline
 from app.engine.device import resolve_device
 
 SAMPLE_RATE = 24000
-SUPPORTED_VOICES = [
-    {"id":"zf_001","name":"中文女声 001","language":"zh"},
-    {"id":"zf_002","name":"中文女声 002","language":"zh"},
-    {"id":"zm_010","name":"中文男声 010","language":"zh"},
-    {"id":"af_maple","name":"English female Maple","language":"en"},
-    {"id":"af_sol","name":"English female Sol","language":"en"},
-    {"id":"bf_vale","name":"English female Vale","language":"en"},
-]
+
+
+def discover_voices(model_dir: Path):
+    """Discover every locally mounted Kokoro voice pack."""
+    voice_dir = model_dir / "voices"
+    voices = []
+    labels = {
+        "zf": ("中文女声", "zh"),
+        "zm": ("中文男声", "zh"),
+        "af": ("英文女声", "en"),
+        "am": ("英文男声", "en"),
+        "bf": ("英式女声", "en"),
+        "bm": ("英式男声", "en"),
+    }
+    if voice_dir.is_dir():
+        for path in sorted(voice_dir.glob("*.pt"), key=lambda item: item.stem):
+            voice_id = path.stem
+            prefix = voice_id.split("_", 1)[0]
+            label, language = labels.get(prefix, ("Kokoro 音色", "unknown"))
+            suffix = voice_id.split("_", 1)[1] if "_" in voice_id else voice_id
+            voices.append({
+                "id": voice_id,
+                "name": f"{label} {suffix}",
+                "language": language,
+                "local": True,
+            })
+    return voices
+
 
 class KokoroEngine:
     def __init__(self, model_repo: str, model_dir: str, device: str = "auto"):
@@ -23,6 +43,9 @@ class KokoroEngine:
         self.lock = threading.Lock()
         self.model = self.zh_pipeline = self.en_pipeline = None
         self.local_model = False
+
+    def list_voices(self):
+        return discover_voices(self.model_dir)
 
     def load(self):
         self.model_dir.mkdir(parents=True, exist_ok=True)
@@ -55,7 +78,10 @@ class KokoroEngine:
         if not 0.5 <= speed <= 2.0:
             raise ValueError("speed must be between 0.5 and 2.0")
         voice_file = self.model_dir / "voices" / f"{voice}.pt"
-        voice_arg = str(voice_file) if self.local_model and voice_file.is_file() else voice
+        if self.local_model and voice_file.is_file():
+            voice_arg = str(voice_file)
+        else:
+            voice_arg = voice
         with self.lock, torch.inference_mode():
             outputs = []
             for result in self.zh_pipeline(text, voice=voice_arg, speed=speed):
@@ -73,4 +99,5 @@ class KokoroEngine:
             "cuda_device": torch.cuda.get_device_name(0) if self.device == "cuda" else None,
             "sample_rate": SAMPLE_RATE,
             "model_source": "local" if self.local_model else "huggingface",
+            "local_voice_count": len(self.list_voices()),
         }
