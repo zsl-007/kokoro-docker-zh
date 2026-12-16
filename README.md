@@ -6,7 +6,24 @@
 
 ## Docker 部署（推荐：docker build / docker run）
 
-以下命令不依赖 Docker Compose。如果已将官方模型文件放在项目根目录的 `models/`（包含 `config.json`、`kokoro-v1_1-zh.pth` 和 `voices/*.pt`），容器会优先从该目录加载。镜像构建时会预装 Misaki 英文 G2P 所需的 spaCy `en_core_web_sm`，因此运行时可离线启动；构建镜像时仍需能访问 Python 包源、PyTorch CPU wheel 源（CPU 版）以及 GitHub Releases（用于安装固定版本的 spaCy 英文模型）。上述命令通过 bind mount 将本地目录只读挂载到容器 `/models`。若没有本地模型文件，则回退到 Hugging Face Hub 下载。
+以下命令不依赖 Docker Compose。如果已将官方模型文件放在项目根目录的 `models/`（包含 `config.json`、`kokoro-v1_1-zh.pth` 和 `voices/*.pt`），容器会优先从该目录加载。镜像构建前需要准备 spaCy `en_core_web_sm` 3.8.0 的本地 wheel（见下方“准备 spaCy 模型 wheel”）；CPU 和 GPU Dockerfile 都从本地文件安装，不会在 Docker 构建阶段访问 GitHub Releases。Python 依赖使用阿里云 PyPI 镜像；CPU 版 PyTorch 仍从 PyTorch CPU wheel 源安装。上述命令通过 bind mount 将本地模型目录只读挂载到容器 `/models`。若没有本地模型文件，则回退到 Hugging Face Hub 下载。
+
+### 准备 spaCy 模型 wheel（CPU / GPU 共用）
+
+在项目根目录执行一次：
+
+```bash
+mkdir -p vendor
+
+curl -fL --retry 3 \
+  -o vendor/en_core_web_sm-3.8.0-py3-none-any.whl \
+  https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl
+
+# 确认文件存在且大小合理（约十余 MB）
+ls -lh vendor/en_core_web_sm-3.8.0-py3-none-any.whl
+```
+
+该 wheel 不提交到 Git 仓库；请在每台构建镜像的机器上准备一次。准备完成后，CPU / GPU 镜像构建过程无需再从 GitHub 下载 spaCy 模型。如果服务器无法访问 GitHub，可先在可联网机器下载该 wheel，再通过 scp 等方式复制到服务器项目根目录的 `vendor/` 下，确保文件名完全一致。
 
 ### CPU
 
@@ -108,6 +125,8 @@ docker compose -f docker-compose.cpu.yml up --build
 # 或
 docker compose -f docker-compose.gpu.yml up --build
 ```
+
+使用 Compose 构建前，同样需要先按上文准备 `vendor/en_core_web_sm-3.8.0-py3-none-any.whl`。
 
 ## API
 
