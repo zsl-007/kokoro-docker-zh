@@ -1,9 +1,14 @@
-FROM pytorch/pytorch:2.5.1-cuda12.4-cudnn9-runtime
+FROM python:3.11-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_INDEX_URL=https://mirrors.aliyun.com/pypi/simple/ HF_HOME=/models/hf MODEL_DIR=/models
 WORKDIR /srv
 RUN apt-get update && apt-get install -y --no-install-recommends libsndfile1 libgomp1 ca-certificates && rm -rf /var/lib/apt/lists/*
+# Install the CUDA 12.4 build of PyTorch. The wheel supplies the required CUDA user-space libraries;
+# the NVIDIA driver remains on the host and is exposed through NVIDIA Container Toolkit.
+RUN pip install --upgrade pip -i https://mirrors.aliyun.com/pypi/simple/ \
+    && pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cu124 --extra-index-url https://mirrors.aliyun.com/pypi/simple/ \
+    && python -c "import torch; print('PyTorch:', torch.__version__, 'CUDA build:', torch.version.cuda)"
 COPY requirements.txt .
-RUN pip install --upgrade pip -i https://mirrors.aliyun.com/pypi/simple/ && pip install -r requirements.txt -i https://mirrors.aliyun.com/pypi/simple/
+RUN pip install -r requirements.txt -i https://mirrors.aliyun.com/pypi/simple/
 # Install the pinned spaCy English pipeline from a local wheel; no GitHub access is needed during image build.
 COPY vendor/en_core_web_sm-3.8.0-py3-none-any.whl /tmp/
 RUN pip install --no-deps /tmp/en_core_web_sm-3.8.0-py3-none-any.whl \
