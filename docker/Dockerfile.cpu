@@ -4,8 +4,11 @@ WORKDIR /srv
 RUN apt-get update && apt-get install -y --no-install-recommends libsndfile1 libgomp1 ca-certificates && rm -rf /var/lib/apt/lists/*
 COPY requirements.txt .
 RUN pip install --upgrade pip -i https://mirrors.aliyun.com/pypi/simple/ && pip install torch --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://mirrors.aliyun.com/pypi/simple/ && pip install -r requirements.txt -i https://mirrors.aliyun.com/pypi/simple/
-# Install the pinned spaCy English pipeline directly; bypass spaCy's online compatibility lookup.
-RUN pip install --no-deps -i https://mirrors.aliyun.com/pypi/simple/ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl && python -c "import spacy; spacy.load('en_core_web_sm'); print('en_core_web_sm ready')"
+# Install the pinned spaCy English pipeline from a local wheel; no GitHub access is needed during image build.
+COPY vendor/en_core_web_sm-3.8.0-py3-none-any.whl /tmp/
+RUN pip install --no-deps /tmp/en_core_web_sm-3.8.0-py3-none-any.whl \
+    && python -c "import spacy; spacy.load('en_core_web_sm'); print('en_core_web_sm ready')" \
+    && rm -f /tmp/en_core_web_sm-3.8.0-py3-none-any.whl
 COPY app ./app
 COPY web ./web
 COPY scripts ./scripts
