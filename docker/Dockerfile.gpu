@@ -2,11 +2,11 @@ FROM python:3.11-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_INDEX_URL=https://mirrors.aliyun.com/pypi/simple/ HF_HOME=/models/hf MODEL_DIR=/models
 WORKDIR /srv
 RUN apt-get update && apt-get install -y --no-install-recommends libsndfile1 libgomp1 ca-certificates && rm -rf /var/lib/apt/lists/*
-# Transformers currently requires PyTorch >= 2.6. Use the CUDA 12.4 wheel;
+# PyTorch 2.7 adds NVIDIA Blackwell (sm_120) support through CUDA 12.8 wheels.
 # NVIDIA driver stays on the host and is exposed through NVIDIA Container Toolkit.
 RUN pip install --upgrade pip -i https://mirrors.aliyun.com/pypi/simple/ \
-    && pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cu124 --extra-index-url https://mirrors.aliyun.com/pypi/simple/ \
-    && python -c "import torch; assert torch.__version__.startswith('2.6.0'); print('PyTorch:', torch.__version__, 'CUDA build:', torch.version.cuda)"
+    && pip install torch==2.7.0 --index-url https://download.pytorch.org/whl/cu128 --extra-index-url https://mirrors.aliyun.com/pypi/simple/ \
+    && python -c "import torch; assert torch.__version__.startswith('2.7.0'); print('PyTorch:', torch.__version__, 'CUDA build:', torch.version.cuda)"
 COPY requirements.txt .
 RUN pip install -r requirements.txt -i https://mirrors.aliyun.com/pypi/simple/ \
     && python -c "import torch, transformers; print('PyTorch:', torch.__version__); print('Transformers:', transformers.__version__)"
