@@ -6,7 +6,7 @@
 
 ## Docker 部署（推荐：docker build / docker run）
 
-以下命令不依赖 Docker Compose。如果已将官方模型文件放在项目根目录的 `models/`（包含 `config.json`、`kokoro-v1_1-zh.pth` 和 `voices/*.pt`），容器会优先从该目录加载。镜像构建前需要准备 spaCy `en_core_web_sm` 3.8.0 的本地 wheel（见下方“准备 spaCy 模型 wheel”）；CPU 和 GPU Dockerfile 都从本地文件安装，不会在 Docker 构建阶段访问 GitHub Releases。Python 依赖使用阿里云 PyPI 镜像；CPU 版 PyTorch 从 PyTorch CPU wheel 源安装，GPU 版 PyTorch 2.5.1 CUDA 12.4 wheel 从 PyTorch CUDA wheel 源安装。上述命令通过 bind mount 将本地模型目录只读挂载到容器 `/models`。若没有本地模型文件，则回退到 Hugging Face Hub 下载。
+以下命令不依赖 Docker Compose。如果已将官方模型文件放在项目根目录的 `models/`（包含 `config.json`、`kokoro-v1_1-zh.pth` 和 `voices/*.pt`），容器会优先从该目录加载。镜像构建前需要准备 spaCy `en_core_web_sm` 3.8.0 的本地 wheel（见下方“准备 spaCy 模型 wheel”）；CPU 和 GPU Dockerfile 都从本地文件安装，不会在 Docker 构建阶段访问 GitHub Releases。Python 依赖使用阿里云 PyPI 镜像；CPU 版 PyTorch 从 PyTorch CPU wheel 源安装，GPU 版 PyTorch 2.6.0 CUDA 12.4 wheel 从 PyTorch CUDA wheel 源安装。上述命令通过 bind mount 将本地模型目录只读挂载到容器 `/models`。若没有本地模型文件，则回退到 Hugging Face Hub 下载。
 
 ### 准备 spaCy 模型 wheel（CPU / GPU 共用）
 
@@ -57,7 +57,7 @@ docker logs -f kokoro-zh
 
 ### NVIDIA GPU
 
-GPU 镜像采用 `python:3.11-slim` 作为基础镜像，不再下载数 GB 的 PyTorch Conda 基础镜像。构建时单独安装 PyTorch 2.5.1 的 CUDA 12.4 wheel；该 wheel 会安装所需的 CUDA 用户态依赖。宿主机负责提供 NVIDIA 驱动，容器通过 NVIDIA Container Toolkit 使用 GPU。宿主机仍需安装兼容的 NVIDIA Driver 和 NVIDIA Container Toolkit，并确认以下命令可以正常执行：
+GPU 镜像采用 `python:3.11-slim` 作为基础镜像，不再下载数 GB 的 PyTorch Conda 基础镜像。构建时单独安装 PyTorch 2.6.0 的 CUDA 12.4 wheel；该 wheel 会安装所需的 CUDA 用户态依赖。选择 2.6.0 是因为当前 Transformers 版本要求 PyTorch >= 2.6，使用 2.5.1 会导致模型初始化失败。宿主机负责提供 NVIDIA 驱动，容器通过 NVIDIA Container Toolkit 使用 GPU。宿主机仍需安装兼容的 NVIDIA Driver 和 NVIDIA Container Toolkit，并确认以下命令可以正常执行：
 
 ```bash
 docker run --rm --gpus all nvidia/cuda:12.4.1-base-ubuntu22.04 nvidia-smi
@@ -167,4 +167,4 @@ WebSocket 客户端 JSON 消息：`start`、`text`、`flush`、`finish`、`cance
 
 ## 说明
 
-一个进程加载一个模型实例，推理串行化以保护共享 pipeline。GPU 镜像基于 Python 3.11 slim，并安装 PyTorch 2.5.1 CUDA 12.4 wheel；宿主机提供 NVIDIA 驱动，容器通过 NVIDIA Container Toolkit 访问 GPU。请确认宿主机驱动兼容 CUDA 12.4。实际吞吐、延迟和显存占用应在目标硬件实测。模型权重不纳入 Git，请遵循模型与依赖许可证。
+一个进程加载一个模型实例，推理串行化以保护共享 pipeline。GPU 镜像基于 Python 3.11 slim，并安装 PyTorch 2.6.0 CUDA 12.4 wheel；宿主机提供 NVIDIA 驱动，容器通过 NVIDIA Container Toolkit 访问 GPU。请确认宿主机驱动兼容 CUDA 12.4。实际吞吐、延迟和显存占用应在目标硬件实测。模型权重不纳入 Git，请遵循模型与依赖许可证。
